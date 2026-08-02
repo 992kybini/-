@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OPS//TRACE — 발로란트 전적 조회</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Rajdhani:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+  :root {
+    --bg: #0b0d0e;
+    --panel: #14171a;
+    --panel-2: #1b1f22;
+    --line: #262b2e;
+    --red: #ff4655;
+    --red-dim: #7a1e28;
+    --steel: #53d9c9;
+    --gold: #ffb84d;
+    --text: #ece8e1;
+    --muted: #7c8688;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    background-image:
+      linear-gradient(rgba(255,70,85,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,70,85,0.03) 1px, transparent 1px);
+    background-size: 28px 28px;
+    color: var(--text);
+    font-family: 'JetBrains Mono', 'Noto Sans KR', sans-serif;
+    word-break: keep-all;
+    min-height: 100vh;
+    padding: 24px 14px 60px;
+  }
+
+  h1, h2, h3, .disp { font-family: 'Rajdhani', 'Noto Sans KR', sans-serif; letter-spacing: 0.02em; }
+
+  .top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    max-width: 640px;
+    margin: 0 auto 18px;
+    border-bottom: 2px solid var(--red);
+    padding-bottom: 10px;
+  }
+  .top h1 {
+    font-size: 24px;
+    font-weight: 700;
+    margin: 0;
+    color: var(--text);
+    text-transform: uppercase;
+  }
+  .top h1 span { color: var(--red); }
+  .top .sub { font-size: 10px; color: var(--muted); letter-spacing: 0.15em; }
+
+  .panel {
+    max-width: 640px;
+    margin: 0 auto 14px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    padding: 18px;
+    position: relative;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  }
+  .panel::before {
+    content: '';
+    position: absolute; top: 0; left: 0; width: 14px; height: 14px;
+    border-top: 2px solid var(--red); border-left: 2px solid var(--red);
+  }
+  .panel::after {
+    content: '';
+    position: absolute; bottom: 0; right: 0; width: 14px; height: 14px;
+    border-bottom: 2px solid var(--red); border-right: 2px solid var(--red);
+  }
+
+  label {
+    display: block;
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    margin-bottom: 6px;
+  }
+  .row { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+  .row > div { flex: 1; min-width: 120px; }
+
+  input, select {
+    width: 100%;
+    background: #0e1113;
+    border: 1px solid var(--line);
+    color: var(--text);
+    font-family: 'JetBrains Mono', 'Noto Sans KR', sans-serif;
+    font-size: 14px;
+    padding: 10px 12px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input:focus, select:focus { border-color: var(--red); }
+  input::placeholder { color: #454b4d; }
+
+  button.search-btn {
+    width: 100%;
+    background: var(--red);
+    color: #0b0d0e;
+    border: none;
+    font-family: 'Rajdhani', 'Noto Sans KR', sans-serif;
+    font-weight: 700;
+    font-size: 16px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 12px;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: background 0.2s, transform 0.1s;
+  }
+  button.search-btn:hover { background: #e03e4d; }
+  button.search-btn:active { transform: translateY(1px); }
+  button.search-btn:disabled { background: var(--red-dim); color: #8a8a8a; cursor: not-allowed; }
+
+  .scanline {
+    position: absolute; left: 0; top: 0; height: 100%; width: 30%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.25), transparent);
+    animation: scan 1.2s linear infinite;
+  }
+  @keyframes scan { 0% { left: -30%; } 100% { left: 100%; } }
+
+  .status {
+    max-width: 640px; margin: 0 auto 14px; font-size: 12px; color: var(--muted);
+    padding: 0 4px; min-height: 18px;
+  }
+  .status.err { color: var(--red); }
+
+  /* 프로필 카드 */
+  .profile {
+    max-width: 640px; margin: 0 auto 14px; display: flex; gap: 16px; align-items: center;
+    background: var(--panel); border: 1px solid var(--line); padding: 14px;
+  }
+  .profile .player-icon {
+    width: 64px; height: 64px; object-fit: cover;
+    border: 2px solid var(--red); border-radius: 4px; flex-shrink: 0;
+    box-shadow: 0 0 10px rgba(255, 70, 85, 0.3);
+  }
+  .profile .player-icon-placeholder {
+    width: 64px; height: 64px; background: #0e1113; border: 1px solid var(--line); flex-shrink: 0;
+  }
+  .profile .name { font-family: 'Rajdhani', 'Noto Sans KR', sans-serif; font-size: 22px; font-weight: 700; }
+  .profile .name .tag { color: var(--red); }
+  .profile .meta { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  /* 탭 UI */
+  .tab-container {
+    display: flex; max-width: 640px; margin: 16px auto 14px; gap: 6px;
+    border-bottom: 2px solid var(--line);
+  }
+  .tab-btn {
+    flex: 1; padding: 10px 14px; background: var(--panel); border: 1px solid var(--line);
+    border-bottom: none; color: var(--muted); font-family: 'Rajdhani', 'Noto Sans KR', sans-serif;
+    font-weight: 700; font-size: 14px; cursor: pointer; text-align: center;
+    transition: all 0.2s; letter-spacing: 0.05em;
+  }
+  .tab-btn:hover { background: var(--panel-2); color: var(--text); }
+  .tab-btn.active {
+    background: var(--panel-2); color: var(--text); border-color: var(--red);
+    border-bottom: 2px solid var(--red); margin-bottom: -2px;
+  }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* 랭크 및 최고 티어 */
+  .rankcard {
+    max-width: 640px; margin: 0 auto 14px;
+    display: flex; gap: 14px; align-items: center;
+    background: var(--panel); border: 1px solid var(--line); padding: 16px;
+  }
+  .rankcard img { width: 60px; height: 60px; object-fit: contain; }
+  .rankcard .rank-info { flex: 1; }
+  .rankcard .peak-title { font-size: 11px; color: var(--gold); letter-spacing: 0.1em; font-weight: 700; text-transform: uppercase; }
+  .rankcard .rr { font-family: 'Rajdhani', 'Noto Sans KR', sans-serif; font-weight: 700; font-size: 22px; color: var(--text); }
+  .rankcard .rrsub { font-size: 13px; color: var(--steel); margin-left: 6px; font-weight: 500; }
+  .rankcard .curr-tier {
+    font-size: 12px; color: var(--muted); margin-top: 4px; letter-spacing: 0.02em;
+  }
+
+  .section-label {
+    max-width: 640px; margin: 16px auto 10px; font-size: 11px; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.15em; display: flex; align-items: center; gap: 8px;
+  }
+  .section-label::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+
+  /* 액트별 티어 그리드 */
+  .act-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 10px;
+    max-width: 640px; margin: 0 auto 14px;
+  }
+  .act-card {
+    background: var(--panel); border: 1px solid var(--line); padding: 12px 10px; text-align: center;
+    transition: border-color 0.2s;
+  }
+  .act-card:hover { border-color: var(--muted); }
+  .act-card .act-name { font-size: 11px; color: var(--muted); letter-spacing: 0.05em; font-weight: 700; }
+  .act-card .act-tier { font-family: 'Rajdhani', 'Noto Sans KR', sans-serif; font-size: 14px; font-weight: 700; margin-top: 4px; color: var(--text); }
+  .act-card .act-wins { font-size: 10px; color: var(--steel); margin-top: 3px; }
+
+  /* 요약 카드 스탯 */
+  .summary-card {
+    max-width: 640px; margin: 0 auto 14px;
+    background: var(--panel); border: 1px solid var(--line); padding: 14px;
+  }
+  .summary-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; text-align: center; }
+  .summary-box { background: #0e1113; border: 1px solid var(--line); padding: 8px; }
+  .summary-box .s-title { font-size: 9px; color: var(--muted); letter-spacing: 0.05em; }
+  .summary-box .s-val { font-family: 'Rajdhani', 'Noto Sans KR', sans-serif; font-size: 15px; font-weight: 700; margin-top: 2px; }
+  .summary-box .s-val.steel { color: var(--steel); }
+  .summary-box .s-val.red { color: var(--red); }
+  .summary-box .s-val.gold { color: var(--gold); }
+
+  /* 승률 visual bar */
+  .win-rate-bar-bg {
+    width: 100%; height: 6px; background: var(--red); border-radius: 3px; margin-top: 10px; overflow: hidden;
+  }
+  .win-rate-bar-fill {
+    height: 100%; background: var(--steel); transition: width 0.3s ease;
+  }
+
+  .top-agents { font-size: 10px; color: var(--muted); margin-top: 8px; text-align: right; }
+
+  /* 모드 필터 버튼 */
+  .filter-bar {
+    display: flex; gap: 6px; max-width: 640px; margin: 0 auto 10px; flex-wrap: wrap;
+  }
+  .filter-btn {
+    background: #0e1113; border: 1px solid var(--line); color: var(--muted);
+    font-size: 11px; padding: 4px 10px; cursor: pointer; transition: all 0.2s;
+    font-family: 'Noto Sans KR', sans-serif;
+  }
+  .filter-btn:hover { color: var(--text); border-color: var(--muted); }
+  .filter-btn.active { background: var(--panel-2); color: var(--text); border-color: var(--red); font-weight: 700; }
+
+  /* 매치 아이템 래퍼 및 매치 카드 */
+  .match-wrapper {
+    max-width: 640px; margin: 0 auto 8px;
+  }
+  .match {
+    background: var(--panel);
+    border-left: 4px solid var(--line);
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.2s, border-color 0.2s;
+  }
+  .match:hover { background: var(--panel-2); }
+  .match.win { border-left-color: var(--steel); }
+  .match.loss { border-left-color: var(--red); }
+
+  .match .agent { width: 44px; height: 44px; border: 1px solid var(--line); flex-shrink: 0; background: #0e1113; object-fit: cover; }
+  .match .mid { flex: 1; min-width: 0; }
+  .match .map-row { display: flex; align-items: center; gap: 6px; }
+  .match .map { font-family: 'Rajdhani', 'Noto Sans KR', sans-serif; font-weight: 700; font-size: 15px; }
+  .match .score { font-size: 12px; font-weight: 700; }
+  .match .score.win { color: var(--steel); }
+  .match .score.loss { color: var(--red); }
+
+  .match .sub { font-size: 11px; color: var(--muted); margin-top: 4px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  
+  /* 배지 스타일 */
+  .mode-badge {
+    background: var(--panel-2); border: 1px solid var(--line); color: var(--text);
+    padding: 1px 6px; border-radius: 3px; font-size: 10px; font-weight: 700;
+  }
+  .mode-badge.competitive { border-color: var(--red); color: var(--red); }
+
+  .badge-mvp {
+    background: #ffe89e; color: #573a00; font-size: 9px; font-weight: 700; padding: 1px 5px; border-radius: 2px;
+  }
+  .badge-team-mvp {
+    background: #d4e3fb; color: #1c3661; font-size: 9px; font-weight: 700; padding: 1px 5px; border-radius: 2px;
+  }
+  
+  .tier-badge {
+    background: #0e1113; border: 1px solid var(--line); padding: 1px 5px; border-radius: 2px;
+    font-size: 9px; color: #d0d8dc; letter-spacing: 0.03em;
+  }
+
+  .match .stat-col { text-align: right; flex-shrink: 0; min-width: 65px; }
+  .match .stat-main { font-size: 12px; font-weight: 700; }
+  .match .stat-sub { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+  .match .result { font-size: 11px; font-weight: 700; width: 40px; text-align: center; flex-shrink: 0; }
+  .match.win .result { color: var(--steel); }
+  .match.loss .result { color: var(--red); }
+
+  .match .toggle-arrow { font-size: 10px; color: var(--muted); margin-left: 4px; transition: transform 0.2s; }
+  .match-wrapper.open .toggle-arrow { transform: rotate(180deg); color: var(--text); }
+
+  /* 클릭 시 열리는 상세 전적 창 스타일 */
+  .match-detail {
+    display: none;
+    background: #0e1113;
+    border: 1px solid var(--line);
+    border-top: none;
+    padding: 12px;
+    font-size: 11px;
+  }
+  .match-wrapper.open .match-detail { display: block; }
+
+  .detail-team { margin-bottom: 12px; }
+  .detail-team:last-child { margin-bottom: 0; }
+  .detail-team-header {
+    font-weight: 700; font-size: 12px; padding: 5px 8px; margin-bottom: 6px;
+    display: flex; justify-content: space-between; align-items: center; border-radius: 2px;
+  }
+  .detail-team-header.red { background: rgba(255, 70, 85, 0.15); color: var(--red); border-left: 3px solid var(--red); }
+  .detail-team-header.blue { background: rgba(83, 217, 201, 0.15); color: var(--steel); border-left: 3px solid var(--steel); }
+
+  .detail-table { width: 100%; border-collapse: collapse; text-align: center; }
+  .detail-table th { color: var(--muted); padding: 6px 4px; font-weight: 500; border-bottom: 1px solid var(--line); font-size: 10px; }
+  .detail-table td { padding: 6px 4px; border-bottom: 1px solid #181c1f; vertical-align: middle; }
+  .detail-table tr.me { background: rgba(255, 255, 255, 0.07); font-weight: 700; }
+
+  .detail-player { display: flex; align-items: center; gap: 8px; text-align: left; }
+  .detail-player img { width: 24px; height: 24px; border-radius: 2px; background: #000; object-fit: cover; flex-shrink: 0; }
+  .detail-pname { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 110px; }
+  .detail-ptag { color: var(--muted); font-weight: 400; font-size: 10px; }
+
+  .empty { max-width: 640px; margin: 20px auto; text-align: center; color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+
+  <div class="top">
+    <h1>OPS<span>//</span>TRACE</h1>
+    <div class="sub">VALORANT MATCH LOOKUP</div>
+  </div>
+
+  <div class="panel">
+    <div class="row">
+      <div style="flex:2;">
+        <label>Riot ID</label>
+        <input id="riotName" placeholder="Riot ID" autocomplete="off">
+      </div>
+      <div style="flex:1;">
+        <label># Tag</label>
+        <input id="riotTag" placeholder="Tag" autocomplete="off">
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label>지역</label>
+        <select id="region">
+          <option value="kr" selected>KR (한국)</option>
+          <option value="ap">AP (아시아)</option>
+          <option value="na">NA (북미)</option>
+          <option value="eu">EU (유럽)</option>
+          <option value="latam">LATAM (남미)</option>
+          <option value="br">BR (브라질)</option>
+        </select>
+      </div>
+    </div>
+
+    <button id="searchBtn" class="search-btn" onclick="runSearch()">전적 조회</button>
+  </div>
+
+  <div id="status" class="status"></div>
+  <div id="profileArea"></div>
+  <div id="tabNav" style="display:none;" class="tab-container">
+    <button class="tab-btn active" onclick="switchTab('matches')">⚔️ 전적 요약</button>
+    <button class="tab-btn" onclick="switchTab('tiers')">🏆 티어 및 액트</button>
+  </div>
+
+  <!-- 탭 1: 매치 전적 -->
+  <div id="tab-matches" class="tab-content active"></div>
+
+  <!-- 탭 2: 티어 정보 -->
+  <div id="tab-tiers" class="tab-content"></div>
+
+<script>
+const API_KEY = 'HDEV-8c80cba1-c3a3-42b1-95be-df0f4c3449d2';
+const API_BASE = 'https://api.henrikdev.xyz';
+
+let globalMatches = [];
+let globalPuuid = '';
+let globalName = '';
+let globalTag = '';
+let currentFilter = 'all';
+
+document.addEventListener('DOMContentLoaded', () => {
+  ['riotName', 'riotTag'].forEach(id => {
+    document.getElementById(id).addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') runSearch();
+    });
+  });
+});
+
+function switchTab(tabName) {
+  document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+
+  if (tabName === 'matches') {
+    document.querySelectorAll('.tab-btn')[0].classList.add('active');
+    document.getElementById('tab-matches').classList.add('active');
+  } else {
+    document.querySelectorAll('.tab-btn')[1].classList.add('active');
+    document.getElementById('tab-tiers').classList.add('active');
+  }
+}
+
+function setStatus(msg, isErr){
+  const el = document.getElementById('status');
+  el.textContent = msg;
+  el.className = 'status' + (isErr ? ' err' : '');
+}
+
+function esc(s){
+  return (s || '').toString().replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function parseSeasonCode(seasonStr) {
+  if (!seasonStr) return '';
+  const m = seasonStr.match(/^e(\d+)a(\d+)$/i);
+  if (m) {
+    return `(EP ${m[1]} ACT ${m[2]})`;
+  }
+  return '';
+}
+
+function getKoreanModeName(modeStr) {
+  if (!modeStr) return '일반전';
+  const m = modeStr.toLowerCase();
+
+  if (m.includes('competitive')) return '경쟁전';
+  if (m.includes('unrated')) return '일반전';
+  if (m.includes('swiftplay')) return '신속플레이';
+  if (m.includes('team deathmatch') || m.includes('teamdeathmatch')) return '팀 데스매치';
+  if (m.includes('deathmatch')) return '데스매치';
+  if (m.includes('spike rush') || m.includes('spikerush')) return '스파이크 돌격';
+  if (m.includes('escalation')) return '에스컬레이션';
+  if (m.includes('custom')) return '사용자 지정';
+  if (m.includes('premier')) return '프리미어';
+  if (m.includes('replication')) return '복제';
+
+  return modeStr;
+}
+
+function findMePlayer(allPlayers, puuid, name, tag) {
+  if (!allPlayers || !Array.isArray(allPlayers)) return null;
+  const pLower = (puuid || '').toLowerCase();
+  const nLower = (name || '').toLowerCase();
+  const tLower = (tag || '').toLowerCase();
+
+  return allPlayers.find(p => {
+    if (p.puuid && p.puuid.toLowerCase() === pLower) return true;
+    if (p.name && p.tag && p.name.toLowerCase() === nLower && p.tag.toLowerCase() === tLower) return true;
+    return false;
+  });
+}
+
+function toggleMatchDetail(wrapperId) {
+  const el = document.getElementById(wrapperId);
+  if (el) {
+    el.classList.toggle('open');
+  }
+}
+
+async function apiGet(path){
+  const res = await fetch(API_BASE + path, {
+    headers: { 'Authorization': API_KEY }
+  });
+  const json = await res.json().catch(() => null);
+  if(!res.ok){
+    const detail = json && (json.errors?.[0]?.details || json.message) || `HTTP ${res.status}`;
+    throw new Error(detail);
+  }
+  return json;
+}
+
+async function runSearch(){
+  const name = document.getElementById('riotName').value.trim();
+  const tag = document.getElementById('riotTag').value.trim().replace(/^#/,'');
+  const region = document.getElementById('region').value;
+  const btn = document.getElementById('searchBtn');
+
+  const profileArea = document.getElementById('profileArea');
+  const tabMatches = document.getElementById('tab-matches');
+  const tabTiers = document.getElementById('tab-tiers');
+  const tabNav = document.getElementById('tabNav');
+
+  profileArea.innerHTML = '';
+  tabMatches.innerHTML = '';
+  tabTiers.innerHTML = '';
+  tabNav.style.display = 'none';
+
+  if(!name || !tag){
+    setStatus('Riot ID와 #Tag를 모두 입력해주세요.', true);
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = '조회 중...<span class="scanline"></span>';
+  setStatus('계정 정보 불러오는 중...');
+
+  try {
+    const acc = await apiGet(`/valorant/v2/account/${encodeURIComponent(name)}/${encodeURIComponent(tag)}`);
+    const puuid = acc.data.puuid;
+    globalPuuid = puuid;
+    globalName = name;
+    globalTag = tag;
+
+    renderProfile(acc.data);
+
+    setStatus('랭크 및 액트 정보 불러오는 중...');
+    try {
+      const mmr = await apiGet(`/valorant/v2/mmr/${region}/${encodeURIComponent(name)}/${encodeURIComponent(tag)}`);
+      renderRank(mmr.data);
+      if (mmr.data?.by_season) {
+        renderActHistory(mmr.data.by_season);
+      }
+    } catch(e) { 
+      console.warn('MMR 정보 조회 실패:', e);
+      document.getElementById('tab-tiers').innerHTML = `<div class="empty">티어 정보를 불러올 수 없습니다.</div>`;
+    }
+
+    setStatus('매치 불러오는 중...');
+    const matches = await apiGet(`/valorant/v3/matches/${region}/${encodeURIComponent(name)}/${encodeURIComponent(tag)}?size=20`);
+    
+    if (matches.data && matches.data.length > 0) {
+      globalMatches = matches.data;
+      renderSummary(globalMatches);
+      
+      renderFilterButtons();
+      renderMatchesList(globalMatches);
+    } else {
+      tabMatches.innerHTML = `<div class="empty">최근 경기 기록이 없습니다.</div>`;
+    }
+
+    tabNav.style.display = 'flex';
+    switchTab('matches');
+    setStatus(`조회가 완료되었습니다. (${globalMatches.length}경기 불러옴)`);
+  } catch(err) {
+    console.error(err);
+    let msg = '조회 실패: ' + err.message;
+    if(/cors/i.test(err.message) || err.message === 'Failed to fetch'){
+      msg = '네트워크/CORS 오류: 브라우저 환경에 따라 요청이 차단될 수 있습니다.';
+    } else if (err.message.includes('404')) {
+      msg = '플레이어를 찾을 수 없습니다. Riot ID, Tag, 지역(Region)을 다시 확인해주세요.';
+    }
+    setStatus(msg, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '전적 조회';
+  }
+}
+
+function renderProfile(d){
+  const profileArea = document.getElementById('profileArea');
+  const cardIcon = d.card?.small || d.card?.large || (typeof d.card === 'string' ? d.card : '');
+  const div = document.createElement('div');
+  div.className = 'profile';
+  div.innerHTML = `
+    ${cardIcon ? `<img src="${esc(cardIcon)}" alt="icon" class="player-icon">` : '<div class="player-icon-placeholder"></div>'}
+    <div>
+      <div class="name">${esc(d.name)}<span class="tag">#${esc(d.tag)}</span></div>
+      <div class="meta">레벨 ${esc(d.account_level)} · ${esc((d.region||'').toUpperCase())}</div>
+    </div>
+  `;
+  profileArea.appendChild(div);
+}
+
+function renderRank(d){
+  const tabTiers = document.getElementById('tab-tiers');
+  const current = d.current_data || d.current || d;
+  if(!current) return;
+  
+  const currentTierName = current.currenttierpatched || current.currenttier_patched || '언랭크';
+  const rr = current.ranking_in_tier ?? current.rr ?? '';
+  const icon = current.images?.small || current.images?.large || '';
+
+  const peakObj = d.highest_rank || d.peak_rank || {};
+  const peakTierName = peakObj.patched_tier || peakObj.tier || currentTierName;
+  const peakSeasonFormatted = parseSeasonCode(peakObj.season);
+
+  const div = document.createElement('div');
+  div.className = 'rankcard';
+  div.innerHTML = `
+    ${icon ? `<img src="${esc(icon)}" alt="rank">` : ''}
+    <div class="rank-info">
+      <div class="peak-title">▲ 최대 티어 (PEAK TIER)</div>
+      <div class="rr">${esc(peakTierName)} <span class="rrsub">${esc(peakSeasonFormatted)}</span></div>
+      <div class="curr-tier">현재 티어: <strong>${esc(currentTierName)}</strong> ${rr !== '' ? `(${rr} RR)` : ''}</div>
+    </div>
+  `;
+  tabTiers.appendChild(div);
+}
+
+function renderActHistory(bySeason) {
+  if (!bySeason || Object.keys(bySeason).length === 0) return;
+
+  const tabTiers = document.getElementById('tab-tiers');
+  const seasonKeys = Object.keys(bySeason).reverse();
+  let html = '';
+  let count = 0;
+
+  seasonKeys.forEach(key => {
+    const act = bySeason[key];
+    if (!act || act.error || !act.final_rank_patched || act.final_rank_patched === 'Unranked' || act.number_of_games === 0) return;
+
+    const match = key.match(/^e(\d+)a(\d+)$/i);
+    const label = match ? `EPISODE ${match[1]} ACT ${match[2]}` : key.toUpperCase();
+
+    html += `
+      <div class="act-card">
+        <div class="act-name">${esc(label)}</div>
+        <div class="act-tier">${esc(act.final_rank_patched)}</div>
+        <div class="act-wins">${act.wins || 0}승 (${act.number_of_games || 0}전)</div>
+      </div>
+    `;
+    count++;
+  });
+
+  if (count > 0) {
+    const wrap = document.createElement('div');
+    wrap.innerHTML = `<div class="section-label">ACT TIER HISTORY</div><div class="act-grid">${html}</div>`;
+    tabTiers.appendChild(wrap);
+  }
+}
+
+function renderSummary(matches) {
+  let wins = 0, losses = 0;
+  let totalKills = 0, totalDeaths = 0;
+  let totalHs = 0, totalHits = 0;
+  let totalScore = 0, totalRounds = 0;
+  const agentCounts = {};
+
+  matches.forEach(m => {
+    const meta = m.metadata || {};
+    const modeKR = getKoreanModeName(meta.mode || meta.queue?.name);
+    const isDeathmatch = modeKR.includes('데스매치');
+
+    const allPlayers = (m.players && (m.players.all_players || m.players)) || [];
+    const me = findMePlayer(allPlayers, globalPuuid, globalName, globalTag);
+    if (!me) return;
+
+    const myTeamKey = (me.team || me.team_id || '').toLowerCase();
+    let won = false;
+    let myRounds = 0, enemyRounds = 0;
+
+    if (m.teams) {
+      if (typeof m.teams === 'object' && !Array.isArray(m.teams)) {
+        const myTeamObj = m.teams[myTeamKey];
+        if (myTeamObj) {
+          won = !!(myTeamObj.has_won || myTeamObj.won);
+          myRounds = myTeamObj.rounds_won ?? 0;
+          enemyRounds = myTeamObj.rounds_lost ?? 0;
+        }
+      } else if (Array.isArray(m.teams)) {
+        const myTeamObj = m.teams.find(t => (t.team_id || t.team || '').toLowerCase() === myTeamKey);
+        if (myTeamObj) {
+          won = !!(myTeamObj.won || myTeamObj.has_won);
+          myRounds = myTeamObj.rounds_won ?? 0;
+          enemyRounds = myTeamObj.rounds_lost ?? 0;
+        }
+      }
+    }
+    if (!won && myRounds > enemyRounds && myRounds > 0) won = true;
+
+    if (won) wins++; else losses++;
+
+    const stats = me.stats || me;
+    totalKills += stats.kills ?? 0;
+    totalDeaths += stats.deaths ?? 0;
+
+    // 데스매치가 아닌 경우에만 헤드샷 적중률 계산 대상에 포함
+    if (!isDeathmatch) {
+      const hs = stats.headshots ?? 0;
+      const bs = stats.bodyshots ?? 0;
+      const ls = stats.legshots ?? 0;
+      totalHs += hs;
+      totalHits += (hs + bs + ls);
+    }
+
+    const rounds = meta.rounds_played || (myRounds + enemyRounds) || 1;
+    totalScore += (stats.score ?? 0);
+    totalRounds += rounds;
+
+    const agentName = me.agent?.name || me.character || '알 수 없음';
+    agentCounts[agentName] = (agentCounts[agentName] || 0) + 1;
+  });
+
+  const totalGames = wins + losses;
+  if (totalGames === 0) return;
+
+  const winRate = Math.round((wins / totalGames) * 100);
+  const avgKdNum = totalDeaths === 0 ? totalKills : (totalKills / totalDeaths);
+  const avgKd = avgKdNum.toFixed(2);
+  const avgHs = totalHits > 0 ? Math.round((totalHs / totalHits) * 100) + '%' : '-';
+  const avgAcs = totalRounds > 0 ? Math.round(totalScore / totalRounds) : 0;
+
+  const topAgents = Object.entries(agentCounts)
+    .sort((a,b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([name, count]) => `${name}(${count})`)
+    .join(' · ');
+
+  const tabMatches = document.getElementById('tab-matches');
+  const div = document.createElement('div');
+  div.className = 'summary-card';
+  div.innerHTML = `
+    <div class="section-label" style="margin-top:0;">RECENT ${totalGames} MATCHES SUMMARY</div>
+    <div class="summary-grid">
+      <div class="summary-box">
+        <div class="s-title">전적</div>
+        <div class="s-val ${winRate >= 50 ? 'steel' : 'red'}">${wins}승 ${losses}패 (${winRate}%)</div>
+      </div>
+      <div class="summary-box">
+        <div class="s-title">평균 K/D</div>
+        <div class="s-val ${avgKdNum >= 1.2 ? 'gold' : ''}">${avgKd}</div>
+      </div>
+      <div class="summary-box">
+        <div class="s-title">평균 헤드샷률</div>
+        <div class="s-val steel">${avgHs}</div>
+      </div>
+      <div class="summary-box">
+        <div class="s-title">평균 ACS</div>
+        <div class="s-val">${avgAcs}</div>
+      </div>
+    </div>
+    <div class="win-rate-bar-bg">
+      <div class="win-rate-bar-fill" style="width: ${winRate}%;"></div>
+    </div>
+    ${topAgents ? `<div class="top-agents">주요 요원: ${esc(topAgents)}</div>` : ''}
+  `;
+  tabMatches.appendChild(div);
+}
+
+function renderFilterButtons() {
+  const tabMatches = document.getElementById('tab-matches');
+  const filterDiv = document.createElement('div');
+  filterDiv.className = 'filter-bar';
+  filterDiv.innerHTML = `
+    <button class="filter-btn active" onclick="applyFilter('all', this)">전체 모드</button>
+    <button class="filter-btn" onclick="applyFilter('경쟁전', this)">경쟁전</button>
+    <button class="filter-btn" onclick="applyFilter('일반전', this)">일반전</button>
+    <button class="filter-btn" onclick="applyFilter('신속플레이', this)">신속플레이</button>
+    <button class="filter-btn" onclick="applyFilter('기타', this)">기타 모드</button>
+  `;
+  tabMatches.appendChild(filterDiv);
+
+  const matchContainer = document.createElement('div');
+  matchContainer.id = 'matchListContainer';
+  tabMatches.appendChild(matchContainer);
+}
+
+function applyFilter(filterType, btnEl) {
+  document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+  btnEl.classList.add('active');
+  currentFilter = filterType;
+
+  let filtered = globalMatches;
+  if (filterType !== 'all') {
+    if (filterType === '기타') {
+      filtered = globalMatches.filter(m => {
+        const mode = getKoreanModeName(m.metadata?.mode || m.metadata?.queue?.name);
+        return !['경쟁전', '일반전', '신속플레이'].includes(mode);
+      });
+    } else {
+      filtered = globalMatches.filter(m => {
+        return getKoreanModeName(m.metadata?.mode || m.metadata?.queue?.name) === filterType;
+      });
+    }
+  }
+
+  renderMatchesList(filtered);
+}
+
+function buildPlayerTableHtml(players, roundsPlayed, isDeathmatch) {
+  let rowsHtml = '';
+  const sorted = [...players].sort((a,b) => ((b.stats?.score || 0) - (a.stats?.score || 0)));
+
+  sorted.forEach(p => {
+    const isMe = findMePlayer([p], globalPuuid, globalName, globalTag);
+    const pName = p.name || '플레이어';
+    const pTag = p.tag ? `#${p.tag}` : '';
+    const agentIcon = p.agent?.icon || p.character_icon || p.assets?.agent?.small || '';
+    const tier = p.highest_rank?.patched_tier || p.currenttier_patched || p.currenttierName || 'Unranked';
+
+    const kills = p.stats?.kills ?? 0;
+    const deaths = p.stats?.deaths ?? 0;
+    const assists = p.stats?.assists ?? 0;
+    const score = p.stats?.score ?? 0;
+
+    const hs = p.stats?.headshots ?? 0;
+    const bs = p.stats?.bodyshots ?? 0;
+    const ls = p.stats?.legshots ?? 0;
+    const totalHits = hs + bs + ls;
+
+    let hsText = '-';
+    if (!isDeathmatch && totalHits > 0) {
+      hsText = `${Math.round((hs / totalHits) * 100)}%`;
+    }
+
+    const acs = Math.round(score / Math.max(1, roundsPlayed));
+
+    rowsHtml += `
+      <tr class="${isMe ? 'me' : ''}">
+        <td style="text-align:left;">
+          <div class="detail-player">
+            ${agentIcon ? `<img src="${esc(agentIcon)}" alt="agent">` : ''}
+            <div>
+              <div class="detail-pname">${esc(pName)}</div>
+              <div class="detail-ptag">${esc(pTag)}</div>
+            </div>
+          </div>
+        </td>
+        <td><span class="tier-badge">${esc(tier)}</span></td>
+        <td><strong>${kills}</strong> / ${deaths} / ${assists}</td>
+        <td><strong>${acs}</strong></td>
+        <td style="color:var(--steel);">${hsText}</td>
+        <td style="color:var(--muted);">${score}</td>
+      </tr>
+    `;
+  });
+
+  return `
+    <table class="detail-table">
+      <thead>
+        <tr>
+          <th style="text-align:left; padding-left:8px;">플레이어</th>
+          <th>티어</th>
+          <th>K / D / A</th>
+          <th>ACS</th>
+          <th>헤드샷률</th>
+          <th>점수</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rowsHtml}
+      </tbody>
+    </table>
+  `;
+}
+
+function renderMatchesList(matches){
+  const container = document.getElementById('matchListContainer');
+  container.innerHTML = '';
+
+  if (matches.length === 0) {
+    container.innerHTML = `<div class="empty">선택한 모드의 경기 기록이 없습니다.</div>`;
+    return;
+  }
+
+  matches.forEach((m, idx) => {
+    const meta = m.metadata || {};
+    const rawMode = meta.mode || meta.queue?.name || '';
+    const modeKR = getKoreanModeName(rawMode);
+    const isDeathmatch = modeKR.includes('데스매치');
+
+    const allPlayers = (m.players && (m.players.all_players || m.players)) || [];
+    const me = findMePlayer(allPlayers, globalPuuid, globalName, globalTag);
+    if(!me) return;
+
+    const myTeamKey = (me.team || me.team_id || '').toLowerCase();
+    let won = false;
+    let myRounds = 0;
+    let enemyRounds = 0;
+
+    if (m.teams) {
+      if (typeof m.teams === 'object' && !Array.isArray(m.teams)) {
+        const myTeamObj = m.teams[myTeamKey];
+        if (myTeamObj) {
+          won = !!(myTeamObj.has_won || myTeamObj.won);
+          myRounds = myTeamObj.rounds_won ?? 0;
+          enemyRounds = myTeamObj.rounds_lost ?? 0;
+        } else {
+          for (const [key, t] of Object.entries(m.teams)) {
+            if (key.toLowerCase() === myTeamKey || (t.team_id && t.team_id.toLowerCase() === myTeamKey)) {
+              won = !!(t.has_won || t.won);
+              myRounds = t.rounds_won ?? 0;
+              enemyRounds = t.rounds_lost ?? 0;
+              break;
+            }
+          }
+        }
+      } else if (Array.isArray(m.teams)) {
+        const myTeamObj = m.teams.find(t => (t.team_id || t.team || '').toLowerCase() === myTeamKey);
+        if (myTeamObj) {
+          won = !!(myTeamObj.won || myTeamObj.has_won);
+          myRounds = myTeamObj.rounds_won ?? 0;
+          enemyRounds = myTeamObj.rounds_lost ?? 0;
+        }
+      }
+    }
+
+    if (!won && myRounds > enemyRounds && myRounds > 0) won = true;
+
+    let isMatchMvp = false;
+    let isTeamMvp = false;
+    if (allPlayers.length > 0) {
+      const sortedAll = [...allPlayers].sort((a,b) => ((b.stats?.score || 0) - (a.stats?.score || 0)));
+      if (sortedAll[0] && findMePlayer([sortedAll[0]], globalPuuid, globalName, globalTag)) {
+        isMatchMvp = true;
+      } else {
+        const sameTeam = allPlayers.filter(p => (p.team || p.team_id || '').toLowerCase() === myTeamKey);
+        const sortedTeam = [...sameTeam].sort((a,b) => ((b.stats?.score || 0) - (a.stats?.score || 0)));
+        if (sortedTeam[0] && findMePlayer([sortedTeam[0]], globalPuuid, globalName, globalTag)) {
+          isTeamMvp = true;
+        }
+      }
+    }
+
+    const stats = me.stats || me;
+    const kills = stats.kills ?? 0;
+    const deaths = stats.deaths ?? 0;
+    const assists = stats.assists ?? 0;
+    const kdRatio = deaths === 0 ? kills.toFixed(1) : (kills / deaths).toFixed(2);
+
+    const hs = stats.headshots ?? 0;
+    const bs = stats.bodyshots ?? 0;
+    const ls = stats.legshots ?? 0;
+    const totalHits = hs + bs + ls;
+
+    let hsText = '-';
+    if (!isDeathmatch && totalHits > 0) {
+      hsText = `${Math.round((hs / totalHits) * 100)}%`;
+    }
+
+    const roundsPlayed = meta.rounds_played || (myRounds + enemyRounds) || 1;
+    const acs = Math.round((stats.score ?? 0) / roundsPlayed);
+
+    const agentIcon = me.agent?.icon || me.character_icon || me.assets?.agent?.small || '';
+    const agentName = me.agent?.name || me.character || '';
+    const mapName = meta.map?.name || meta.map || '알 수 없음';
+    
+    const isCompetitive = modeKR === '경쟁전';
+    const playerTier = me.highest_rank?.patched_tier || me.currenttier_patched || me.currenttierName || '';
+
+    const redPlayers = allPlayers.filter(p => (p.team || p.team_id || '').toLowerCase() === 'red');
+    const bluePlayers = allPlayers.filter(p => (p.team || p.team_id || '').toLowerCase() === 'blue');
+
+    let detailContentHtml = '';
+    if (redPlayers.length > 0 || bluePlayers.length > 0) {
+      detailContentHtml = `
+        <div class="detail-team">
+          <div class="detail-team-header red">
+            <span>🔴 RED TEAM</span>
+          </div>
+          ${buildPlayerTableHtml(redPlayers, roundsPlayed, isDeathmatch)}
+        </div>
+        <div class="detail-team">
+          <div class="detail-team-header blue">
+            <span>🔵 BLUE TEAM</span>
+          </div>
+          ${buildPlayerTableHtml(bluePlayers, roundsPlayed, isDeathmatch)}
+        </div>
+      `;
+    } else {
+      detailContentHtml = `
+        <div class="detail-team">
+          <div class="detail-team-header red" style="background:var(--panel-2); color:var(--text); border-left:3px solid var(--gold);">
+            <span>🏆 전체 순위표</span>
+          </div>
+          ${buildPlayerTableHtml(allPlayers, roundsPlayed, isDeathmatch)}
+        </div>
+      `;
+    }
+
+    const wrapperId = `match-wrapper-${idx}`;
+
+    const wrapper = document.createElement('div');
+    wrapper.className = 'match-wrapper';
+    wrapper.id = wrapperId;
+
+    wrapper.innerHTML = `
+      <div class="match ${won ? 'win' : 'loss'}" onclick="toggleMatchDetail('${wrapperId}')">
+        ${agentIcon ? `<img class="agent" src="${esc(agentIcon)}" alt="${esc(agentName)}">` : '<div class="agent"></div>'}
+        <div class="mid">
+          <div class="map-row">
+            <span class="map">${esc(mapName)}</span>
+            ${myRounds > 0 || enemyRounds > 0 ? `<span class="score ${won ? 'win' : 'loss'}">(${myRounds}:${enemyRounds})</span>` : ''}
+          </div>
+          <div class="sub">
+            <span class="mode-badge ${isCompetitive ? 'competitive' : ''}">${esc(modeKR)}</span>
+            ${isMatchMvp ? '<span class="badge-mvp">매치 MVP</span>' : (isTeamMvp ? '<span class="badge-team-mvp">팀 MVP</span>' : '')}
+            <span>${esc(agentName)}</span>
+            ${playerTier ? `<span class="tier-badge">${esc(playerTier)}</span>` : ''}
+          </div>
+        </div>
+        <div class="stat-col">
+          <div class="stat-main">${kills} / ${deaths} / ${assists}</div>
+          <div class="stat-sub">K/D ${kdRatio}</div>
+        </div>
+        <div class="stat-col">
+          <div class="stat-main" style="color:var(--steel);">헤드샷률 ${hsText}</div>
+          <div class="stat-sub">ACS ${acs}</div>
+        </div>
+        <div class="result">
+          ${won ? '승리' : '패배'}
+          <div class="toggle-arrow">▼</div>
+        </div>
+      </div>
+      <div class="match-detail">
+        ${detailContentHtml}
+      </div>
+    `;
+
+    container.appendChild(wrapper);
+  });
+}
+</script>
+</body>
+</html>
